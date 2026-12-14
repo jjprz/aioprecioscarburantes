@@ -1,10 +1,9 @@
-"""Async client for the Spanish fuel prices API (PreciosCarburantes)."""
+"""Async client for Spanish fuel prices from the Geoportal Gasolineras website."""
 
 from __future__ import annotations
 
 import asyncio
 import json
-import ssl
 from typing import TYPE_CHECKING, Any, Self
 
 from aiohttp import ClientError, ClientResponseError, ClientSession, ClientTimeout
@@ -14,28 +13,40 @@ from .exceptions import (
     PreciosCarburantesError,
     PreciosCarburantesNotFoundError,
 )
-from .models import Municipality, Province, Station, StationList
+from .models import GEOPORTAL_PRODUCT_IDS, FuelType, Municipality, Province, Station
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from types import TracebackType
 
-BASE_URL = (
-    "https://sedeaplicaciones.minetur.gob.es"
-    "/ServiciosRESTCarburantes/PreciosCarburantes"
-)
-# The Ministry's server sometimes only accepts AES256-GCM-SHA384 (RSA key
-# exchange), which Python's default context leaves out. It was seen on
-# 26 November 2026, for a few hours at a time. When a request to that server
-# fails to connect, it is retried with this context, which also allows that
-# cipher; the server still picks a modern one when it offers it. Built at import
-# time, because loading the certificates blocks.
-LEGACY_SSL_CONTEXT = ssl.create_default_context()
-LEGACY_SSL_CONTEXT.set_ciphers("DEFAULT:AES256-GCM-SHA384")
-
-# Undocumented API used by the geoportalgasolineras.es website. It also lists
-# stations with restricted sales, which the official service leaves out.
+# Undocumented API of the geoportalgasolineras.es website, which may change
+# without notice. It also lists stations with restricted sales.
 GEOPORTAL_URL = "https://geoportalgasolineras.es/rest"
+
+# Every field the website sends in a search; the API needs all of them
+_SEARCH_FILTER: dict[str, Any] = {
+    "tipoEstacion": "EESS",
+    "idProvincia": None,
+    "idMunicipio": None,
+    "idProducto": None,
+    "rotulo": "",
+    "eessEconomicas": False,
+    "conPlanesDescuento": False,
+    "horarioInicial": "",
+    "horarioFinal": "",
+    "calle": "",
+    "numero": "",
+    "codPostal": "",
+    "tipoVenta": None,
+    "tipoServicio": None,
+    "idOperador": None,
+    "nombrePlan": "",
+    "idTipoDestinatario": None,
+    "x0": "",
+    "y0": "",
+    "x1": "",
+    "y1": "",
+}
 
 
 def _parse[T](build: Callable[[], T]) -> T:
@@ -44,135 +55,132 @@ def _parse[T](build: Callable[[], T]) -> T:
         return build()
     except (KeyError, TypeError, ValueError, AttributeError) as err:
         raise PreciosCarburantesError(
-            f"Unexpected response from the fuel prices API: {err!r}"
+            f"Unexpected response from the Geoportal: {err!r}"
         ) from err
 
 
 class PreciosCarburantes:
-    """Client for the Spanish Ministry fuel prices REST service."""
+    """Client for the Geoportal Gasolineras website."""
 
     def __init__(
         self,
         session: ClientSession | None = None,
         *,
         request_timeout: float = 30,
-        base_url: str = BASE_URL,
-        geoportal_url: str = GEOPORTAL_URL,
+        base_url: str = GEOPORTAL_URL,
         retries: int = 1,
         retry_delay: float = 2,
     ) -> None:
         """Initialize; pass a session to share it (as Home Assistant does)."""
         self._session = session
         self._base_url = base_url.rstrip("/")
-        self._geoportal_url = geoportal_url.rstrip("/")
         self._retries = retries
         self._retry_delay = retry_delay
-        # Set once the legacy context was needed, to use it first from then on
-        self._prefer_legacy = False
         self._close_session = False
         self._timeout = ClientTimeout(total=request_timeout)
 
-    async def _request(self, path: str, *, base_url: str | None = None) -> Any:
-        """Request a path, retrying once after a connection error.
-
-        The Ministry's server sometimes drops a single request; a short retry
-        avoids leaving stations without prices until the next update.
-        """
+    async def _request(
+        self, path: str, *, form: dict[str, str] | None = None, json_body: Any = None
+    ) -> Any:
+        """Request a path, retrying once after a connection error or a 5xx."""
         for attempt in range(self._retries + 1):
-            # Retries to the Ministry's server also allow its legacy cipher
-            legacy = base_url is None and (attempt > 0 or self._prefer_legacy)
             try:
-                data = await self._request_once(path, base_url=base_url, legacy=legacy)
+                return await self._request_once(path, form=form, json_body=json_body)
             except PreciosCarburantesConnectionError as err:
                 if attempt == self._retries or (
                     err.status is not None and err.status < 500
                 ):
                     raise
                 await asyncio.sleep(self._retry_delay)
-            else:
-                if legacy:
-                    self._prefer_legacy = True
-                return data
         raise AssertionError  # pragma: no cover
 
     async def _request_once(
-        self, path: str, *, base_url: str | None, legacy: bool = False
+        self, path: str, *, form: dict[str, str] | None, json_body: Any
     ) -> Any:
-        """Request a path and return the decoded JSON (None if empty)."""
+        """Request a path and return the decoded JSON (None if empty).
+
+        GET without a body; POST with a form or a JSON body.
+        """
         if self._session is None:
             self._session = ClientSession()
             self._close_session = True
+        method = "GET" if form is None and json_body is None else "POST"
         try:
-            async with self._session.get(
-                f"{base_url or self._base_url}/{path}",
+            async with self._session.request(
+                method,
+                f"{self._base_url}/{path}",
                 timeout=self._timeout,
                 headers={"Accept": "application/json"},
-                ssl=LEGACY_SSL_CONTEXT if legacy else True,
+                data=form,
+                json=json_body,
             ) as response:
                 response.raise_for_status()
                 text = await response.text()
                 data = json.loads(text) if text.strip() else None
         except TimeoutError as err:
             raise PreciosCarburantesConnectionError(
-                "Timeout while connecting to the fuel prices API"
+                "Timeout while connecting to the Geoportal"
             ) from err
         except ClientResponseError as err:
             raise PreciosCarburantesConnectionError(
-                f"Fuel prices API returned HTTP {err.status}", status=err.status
+                f"Geoportal returned HTTP {err.status}", status=err.status
             ) from err
         except (ClientError, ValueError) as err:
             raise PreciosCarburantesConnectionError(
-                "Error communicating with the fuel prices API"
+                "Error communicating with the Geoportal"
             ) from err
-        if isinstance(data, dict) and data.get("ResultadoConsulta", "OK") != "OK":
-            raise PreciosCarburantesError(
-                f"Fuel prices API error: {data['ResultadoConsulta']}"
-            )
         return data
 
     async def get_provinces(self) -> list[Province]:
         """Return all provinces."""
-        data = await self._request("Listados/Provincias/")
-        return _parse(lambda: [Province.from_api(item) for item in data])
+        data = await self._request("getProvincias")
+        return _parse(
+            lambda: [Province.from_geoportal(item) for item in data["provincias"]]
+        )
 
     async def get_municipalities(self, province_id: str) -> list[Municipality]:
         """Return the municipalities of a province."""
-        data = await self._request(f"Listados/MunicipiosPorProvincia/{province_id}")
-        return _parse(lambda: [Municipality.from_api(item) for item in data])
-
-    async def get_stations_by_municipality(self, municipality_id: str) -> StationList:
-        """Return the stations and prices of a municipality."""
-        data = await self._request(
-            f"EstacionesTerrestres/FiltroMunicipio/{municipality_id}"
+        data = await self._request("getMunicipios", form={"idProvincia": province_id})
+        return _parse(
+            lambda: [Municipality.from_geoportal(item, province_id) for item in data]
         )
-        return _parse(lambda: StationList.from_api(data))
 
-    async def get_stations_by_province(self, province_id: str) -> StationList:
-        """Return the stations and prices of a province."""
-        data = await self._request(
-            f"EstacionesTerrestres/FiltroProvincia/{province_id}"
-        )
-        return _parse(lambda: StationList.from_api(data))
+    async def get_stations(
+        self,
+        province_id: str,
+        municipality_id: str | None = None,
+        fuel: FuelType | None = None,
+    ) -> list[Station]:
+        """Return the stations of a province or municipality.
 
-    async def get_station(self, municipality_id: str, station_id: str) -> Station:
-        """Return one station (the API has no per-station query)."""
-        result = await self.get_stations_by_municipality(municipality_id)
-        for station in result.stations:
-            if station.id == station_id:
-                return station
-        raise PreciosCarburantesNotFoundError(
-            f"Station {station_id} not found in municipality {municipality_id}"
+        With a fuel, only the stations selling it, each with its price; without
+        one, the stations have no prices (use get_station_by_id for those).
+        """
+        body = {
+            **_SEARCH_FILTER,
+            "idProvincia": province_id,
+            "idMunicipio": municipality_id,
+            "idProducto": None if fuel is None else GEOPORTAL_PRODUCT_IDS[fuel],
+        }
+        data = await self._request("busquedaEstaciones", json_body=body)
+        return _parse(
+            lambda: [
+                Station.from_search(
+                    item,
+                    province_id=province_id,
+                    municipality_id=municipality_id,
+                    fuel=fuel,
+                )
+                for item in data["estaciones"]
+            ]
         )
 
     async def get_station_by_id(self, station_id: str) -> Station:
-        """Return any station by its id, also those with restricted sales.
+        """Return a station and all its prices, also one with restricted sales.
 
-        Uses the undocumented Geoportal web API, which may change without notice.
         The returned station has no municipality or province ids.
         """
-        data = await self._request(
-            f"{station_id}/busquedaEstacionPrecio", base_url=self._geoportal_url
-        )
+        data = await self._request(f"{station_id}/busquedaEstacionPrecio")
         if not data or str(data.get("eessId")) != str(station_id):
             raise PreciosCarburantesNotFoundError(f"Station {station_id} not found")
         return _parse(lambda: Station.from_geoportal(data))

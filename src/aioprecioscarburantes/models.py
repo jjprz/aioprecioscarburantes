@@ -1,18 +1,14 @@
-"""Models for the Spanish fuel prices API."""
+"""Models for the Geoportal Gasolineras API."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
 from enum import StrEnum
 from typing import Any
-from zoneinfo import ZoneInfo
-
-TIMEZONE = ZoneInfo("Europe/Madrid")
 
 
 class FuelType(StrEnum):
-    """Fuel types, keyed by the name used in the API (without "Precio ")."""
+    """Fuel types, with their Spanish names."""
 
     ADBLUE = "Adblue"
     AMMONIA = "Amoniaco"
@@ -46,8 +42,9 @@ class SaleType(StrEnum):
     RESTRICTED = "R"
 
 
-# Geoportal web codes for the sale type
+# Sale type codes of a station page and of a search result
 GEOPORTAL_SALE_TYPES = {"C": SaleType.PUBLIC, "T": SaleType.RESTRICTED}
+SEARCH_SALE_TYPES = {"P": SaleType.PUBLIC, "R": SaleType.RESTRICTED}
 
 # Geoportal web price fields
 GEOPORTAL_PRICE_FIELDS = {
@@ -77,16 +74,39 @@ GEOPORTAL_PRICE_FIELDS = {
 }
 
 
-def parse_float(value: str | None) -> float | None:
-    """Parse a number with a decimal comma; empty means no value."""
-    if value is None or not value.strip():
+# Geoportal product ids, used to search the stations selling a fuel
+GEOPORTAL_PRODUCT_IDS = {
+    FuelType.ADBLUE: 26,
+    FuelType.AMMONIA: 30,
+    FuelType.BIODIESEL: 8,
+    FuelType.BIOETHANOL: 16,
+    FuelType.COMPRESSED_BIOGAS: 31,
+    FuelType.LIQUEFIED_BIOGAS: 32,
+    FuelType.RENEWABLE_DIESEL: 27,
+    FuelType.COMPRESSED_NATURAL_GAS: 18,
+    FuelType.LIQUEFIED_NATURAL_GAS: 19,
+    FuelType.LPG: 17,
+    FuelType.DIESEL_A: 4,
+    FuelType.DIESEL_B: 6,
+    FuelType.DIESEL_PREMIUM: 5,
+    FuelType.GASOLINE_95_E10: 23,
+    FuelType.GASOLINE_95_E25: 24,
+    FuelType.GASOLINE_95_E5: 1,
+    FuelType.GASOLINE_95_E5_PREMIUM: 20,
+    FuelType.GASOLINE_95_E85: 25,
+    FuelType.GASOLINE_98_E10: 21,
+    FuelType.GASOLINE_98_E5: 3,
+    FuelType.RENEWABLE_GASOLINE: 28,
+    FuelType.HYDROGEN: 22,
+    FuelType.METHANOL: 29,
+}
+
+
+def _float(value: Any) -> float | None:
+    """Return a number, or None if empty."""
+    if value is None or value == "":
         return None
-    return float(value.replace(",", "."))
-
-
-def parse_datetime(value: str) -> datetime:
-    """Parse a "dd/mm/yyyy hh:mm:ss" timestamp in Spanish local time."""
-    return datetime.strptime(value, "%d/%m/%Y %H:%M:%S").replace(tzinfo=TIMEZONE)
+    return float(value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,18 +115,11 @@ class Province:
 
     id: str
     name: str
-    autonomous_community_id: str
-    autonomous_community: str
 
     @classmethod
-    def from_api(cls, data: dict[str, Any]) -> Province:
-        """Create from an API item (the API spells it "IDPovincia")."""
-        return cls(
-            id=data.get("IDPovincia") or data["IDProvincia"],
-            name=data["Provincia"],
-            autonomous_community_id=data["IDCCAA"],
-            autonomous_community=data["CCAA"],
-        )
+    def from_geoportal(cls, data: dict[str, Any]) -> Province:
+        """Create from a Geoportal item."""
+        return cls(id=str(data["id"]), name=data["nombre"])
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,18 +131,19 @@ class Municipality:
     province_id: str
 
     @classmethod
-    def from_api(cls, data: dict[str, Any]) -> Municipality:
-        """Create from an API item."""
+    def from_geoportal(cls, data: dict[str, Any], province_id: str) -> Municipality:
+        """Create from a Geoportal item, which does not repeat the province."""
         return cls(
-            id=data["IDMunicipio"],
-            name=data["Municipio"],
-            province_id=data["IDProvincia"],
+            id=str(data["id"]), name=data["desMunicipio"], province_id=province_id
         )
 
 
 @dataclass(frozen=True, slots=True)
 class Station:
-    """A fuel station and its current prices in EUR per litre (or kg)."""
+    """A fuel station and its current prices in EUR per litre (or kg).
+
+    Stations from a search only have the price of the fuel searched, if any.
+    """
 
     id: str
     brand: str
@@ -147,33 +161,8 @@ class Station:
     prices: dict[FuelType, float] = field(default_factory=dict)
 
     @classmethod
-    def from_api(cls, data: dict[str, Any]) -> Station:
-        """Create from an API item, keeping only the fuels it sells."""
-        prices: dict[FuelType, float] = {}
-        for fuel in FuelType:
-            price = parse_float(data.get(f"Precio {fuel.value}"))
-            if price is not None:
-                prices[fuel] = price
-        return cls(
-            id=data["IDEESS"],
-            brand=data["Rótulo"],
-            address=data["Dirección"],
-            locality=data["Localidad"],
-            municipality=data["Municipio"],
-            municipality_id=data["IDMunicipio"],
-            province=data["Provincia"],
-            province_id=data["IDProvincia"],
-            postal_code=data["C.P."],
-            schedule=data["Horario"],
-            latitude=parse_float(data.get("Latitud")),
-            longitude=parse_float(data.get("Longitud (WGS84)")),
-            sale_type=SaleType(data["Tipo Venta"]),
-            prices=prices,
-        )
-
-    @classmethod
     def from_geoportal(cls, data: dict[str, Any]) -> Station:
-        """Create from the Geoportal web, which has no municipality/province ids."""
+        """Create from a station page, which has no municipality/province ids."""
         prices = {
             fuel: float(data[key])
             for fuel, key in GEOPORTAL_PRICE_FIELDS.items()
@@ -192,26 +181,41 @@ class Station:
             province_id=None,
             postal_code=data.get("codPostal") or "",
             schedule=data.get("horario") or "",
-            latitude=None if latitude is None else float(latitude),
-            longitude=None if longitude is None else float(longitude),
+            latitude=_float(latitude),
+            longitude=_float(longitude),
             sale_type=GEOPORTAL_SALE_TYPES.get(
                 data.get("tipoVenta") or "", SaleType.RESTRICTED
             ),
             prices=prices,
         )
 
-
-@dataclass(frozen=True, slots=True)
-class StationList:
-    """Stations returned by a query and when the prices were published."""
-
-    updated_at: datetime
-    stations: list[Station]
-
     @classmethod
-    def from_api(cls, data: dict[str, Any]) -> StationList:
-        """Create from an API response."""
+    def from_search(
+        cls,
+        data: dict[str, Any],
+        *,
+        province_id: str,
+        municipality_id: str | None,
+        fuel: FuelType | None,
+    ) -> Station:
+        """Create from a search result, with the price of the fuel searched."""
+        station = data["estacion"]
+        price = _float(data.get("precio"))
         return cls(
-            updated_at=parse_datetime(data["Fecha"]),
-            stations=[Station.from_api(item) for item in data["ListaEESSPrecio"]],
+            id=str(station["id"]),
+            brand=station.get("rotulo") or "",
+            address=station.get("direccion") or "",
+            locality=(station.get("localidad") or "").strip(),
+            municipality=station.get("municipio") or "",
+            municipality_id=municipality_id,
+            province=station.get("provincia") or "",
+            province_id=province_id,
+            postal_code=station.get("codPostal") or "",
+            schedule=station.get("horario") or "",
+            latitude=_float(station.get("coordenadaY_dec")),
+            longitude=_float(station.get("coordenadaX_dec")),
+            sale_type=SEARCH_SALE_TYPES.get(
+                station.get("tipoVenta") or "", SaleType.RESTRICTED
+            ),
+            prices={} if fuel is None or price is None else {fuel: price},
         )

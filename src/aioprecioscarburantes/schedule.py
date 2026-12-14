@@ -1,4 +1,4 @@
-"""Opening hours of fuel stations, as published by the Ministry.
+"""Opening hours of fuel stations, as published on the Geoportal.
 
 Examples: "L-D: 24H", "L-S: 07:00-22:00; D: 08:00-14:00",
 "L-V: 07:00-14:00 y 16:00-21:00", "L-J: 06:00-22:00; V-S: 24H; D: 08:00-22:00".
@@ -9,8 +9,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from .models import TIMEZONE
+TIMEZONE = ZoneInfo("Europe/Madrid")
 
 DAYS = "LMXJVSD"  # Monday to Sunday
 _RANGE = re.compile(r"^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$")
@@ -82,7 +83,7 @@ def _parse_part(part: str) -> tuple[range, list[tuple[int, int]]]:
 
 
 def parse_schedule(text: str) -> Schedule | None:
-    """Parse the Ministry's opening hours; None if the format is unknown.
+    """Parse the opening hours; None if the format is unknown.
 
     A lone "L" (Monday) is ambiguous: many stations open every day publish it,
     so a schedule that mentions no other day is not trusted.

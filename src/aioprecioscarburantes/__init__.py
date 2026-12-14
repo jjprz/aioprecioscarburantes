@@ -1,4 +1,4 @@
-"""Async client for Spanish fuel prices (Ministerio, PreciosCarburantes)."""
+"""Async client for Spanish fuel prices from the Geoportal Gasolineras website."""
 
 from .client import PreciosCarburantes
 from .exceptions import (
@@ -6,7 +6,7 @@ from .exceptions import (
     PreciosCarburantesError,
     PreciosCarburantesNotFoundError,
 )
-from .models import FuelType, Municipality, Province, SaleType, Station, StationList
+from .models import FuelType, Municipality, Province, SaleType, Station
 from .schedule import Schedule, next_change, parse_schedule
 
 __all__ = [
@@ -20,7 +20,6 @@ __all__ = [
     "SaleType",
     "Schedule",
     "Station",
-    "StationList",
     "next_change",
     "parse_schedule",
 ]

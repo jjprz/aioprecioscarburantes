@@ -1,0 +1,19 @@
+{
+ "provincias": [
+  {
+   "id": "02",
+   "nombre": "ALBACETE",
+   "municipios": null
+  },
+  {
+   "id": "03",
+   "nombre": "ALICANTE",
+   "municipios": null
+  },
+  {
+   "id": "04",
+   "nombre": "ALMERÍA",
+   "municipios": null
+  }
+ ]
+}

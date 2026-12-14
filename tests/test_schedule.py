@@ -4,8 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from aioprecioscarburantes.models import TIMEZONE
-from aioprecioscarburantes.schedule import next_change, parse_schedule
+from aioprecioscarburantes.schedule import TIMEZONE, next_change, parse_schedule
 
 
 def at(day: int, hour: int, minute: int = 0) -> datetime:

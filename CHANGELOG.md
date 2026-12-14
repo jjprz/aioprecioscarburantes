@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.0 (2026-12-14)
+
+Breaking: the library only uses the Geoportal Gasolineras website. The
+Ministry's `PreciosCarburantes` service has been down since 3 December 2026.
+
+- `get_provinces()` and `get_municipalities()` read from the Geoportal. The ids
+  are the same as before. `Province` no longer has the autonomous community.
+- New `get_stations(province_id, municipality_id=None, fuel=None)`. With a fuel,
+  each station has the price of that fuel.
+- Removed `get_stations_by_municipality()`, `get_stations_by_province()`,
+  `get_station()`, `StationList` (and its publication time) and the legacy
+  cipher fallback.
+- `PreciosCarburantes(base_url=...)` is now the Geoportal's address;
+  `geoportal_url` was removed.
+
 ## 0.7.0 (2026-11-26)
 
 - At times the Ministry's server only accepts `AES256-GCM-SHA384`, which Python's
