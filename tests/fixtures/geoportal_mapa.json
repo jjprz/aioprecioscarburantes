@@ -1,0 +1,174 @@
+{
+    "estaciones": {
+        "bBox": {
+            "x0": -4.934056,
+            "y0": 37.117306,
+            "x1": -4.65425,
+            "y1": 37.298667,
+            "initialized": true,
+            "latitudeSeparation": 0.181361
+        },
+        "listaEstaciones": [
+            {
+                "id": 6440,
+                "precio": 1.885,
+                "coordenadaX_dec": -4.796694,
+                "coordenadaY_dec": 37.19775,
+                "imagenEESS": "symbols\\logosEESS\\5762.png",
+                "rango": 3
+            },
+            {
+                "id": 6466,
+                "precio": 1.645,
+                "coordenadaX_dec": -4.728278,
+                "coordenadaY_dec": 37.137611,
+                "imagenEESS": "symbols\\logosEESS\\2089.png",
+                "rango": 2
+            },
+            {
+                "id": 6479,
+                "precio": 1.619,
+                "coordenadaX_dec": -4.904972,
+                "coordenadaY_dec": 37.234806,
+                "imagenEESS": "symbols\\logosEESS\\503.png",
+                "rango": 1
+            },
+            {
+                "id": 6537,
+                "precio": 1.619,
+                "coordenadaX_dec": -4.934056,
+                "coordenadaY_dec": 37.251944,
+                "imagenEESS": "symbols\\gasolinera.png",
+                "rango": 1
+            },
+            {
+                "id": 7151,
+                "precio": 1.705,
+                "coordenadaX_dec": -4.765083,
+                "coordenadaY_dec": 37.296556,
+                "imagenEESS": "symbols\\logosEESS\\5268.png",
+                "rango": 2
+            },
+            {
+                "id": 7195,
+                "precio": 1.599,
+                "coordenadaX_dec": -4.693528,
+                "coordenadaY_dec": 37.131944,
+                "imagenEESS": "symbols\\logosEESS\\4564.png",
+                "rango": 1
+            },
+            {
+                "id": 7254,
+                "precio": 1.765,
+                "coordenadaX_dec": -4.882472,
+                "coordenadaY_dec": 37.291389,
+                "imagenEESS": "symbols\\logosEESS\\1445.png",
+                "rango": 3
+            },
+            {
+                "id": 7359,
+                "precio": 1.629,
+                "coordenadaX_dec": -4.655333,
+                "coordenadaY_dec": 37.117306,
+                "imagenEESS": "symbols\\gasolinera.png",
+                "rango": 1
+            },
+            {
+                "id": 7370,
+                "precio": 1.705,
+                "coordenadaX_dec": -4.777056,
+                "coordenadaY_dec": 37.214444,
+                "imagenEESS": "symbols\\logosEESS\\5268.png",
+                "rango": 2
+            },
+            {
+                "id": 7386,
+                "precio": 1.539,
+                "coordenadaX_dec": -4.65425,
+                "coordenadaY_dec": 37.206167,
+                "imagenEESS": "symbols\\gasolinera.png",
+                "rango": 1
+            },
+            {
+                "id": 7392,
+                "precio": 1.705,
+                "coordenadaX_dec": -4.893333,
+                "coordenadaY_dec": 37.228722,
+                "imagenEESS": "symbols\\logosEESS\\5268.png",
+                "rango": 2
+            },
+            {
+                "id": 7442,
+                "precio": 1.699,
+                "coordenadaX_dec": -4.883389,
+                "coordenadaY_dec": 37.298667,
+                "imagenEESS": "symbols\\logosEESS\\5268.png",
+                "rango": 2
+            },
+            {
+                "id": 9308,
+                "precio": 1.694,
+                "coordenadaX_dec": -4.801167,
+                "coordenadaY_dec": 37.275778,
+                "imagenEESS": "symbols\\logosEESS\\5762.png",
+                "rango": 2
+            },
+            {
+                "id": 9386,
+                "precio": 1.505,
+                "coordenadaX_dec": -4.6615,
+                "coordenadaY_dec": 37.124167,
+                "imagenEESS": "symbols\\gasolinera.png",
+                "rango": 1
+            },
+            {
+                "id": 9491,
+                "precio": 1.599,
+                "coordenadaX_dec": -4.693306,
+                "coordenadaY_dec": 37.133194,
+                "imagenEESS": "symbols\\logosEESS\\4564.png",
+                "rango": 1
+            },
+            {
+                "id": 13024,
+                "precio": 1.599,
+                "coordenadaX_dec": -4.884,
+                "coordenadaY_dec": 37.296111,
+                "imagenEESS": "symbols\\gasolinera.png",
+                "rango": 1
+            },
+            {
+                "id": 13242,
+                "precio": 1.698,
+                "coordenadaX_dec": -4.873083,
+                "coordenadaY_dec": 37.1235,
+                "imagenEESS": "symbols\\logosEESS\\5762.png",
+                "rango": 2
+            },
+            {
+                "id": 13298,
+                "precio": 1.619,
+                "coordenadaX_dec": -4.872972,
+                "coordenadaY_dec": 37.123833,
+                "imagenEESS": "symbols\\logosEESS\\518.png",
+                "rango": 1
+            },
+            {
+                "id": 13331,
+                "precio": 1.729,
+                "coordenadaX_dec": -4.665139,
+                "coordenadaY_dec": 37.119833,
+                "imagenEESS": "symbols\\logosEESS\\5762.png",
+                "rango": 2
+            },
+            {
+                "id": 16443,
+                "precio": 1.559,
+                "coordenadaX_dec": -4.881639,
+                "coordenadaY_dec": 37.295139,
+                "imagenEESS": "symbols\\logosEESS\\4582.png",
+                "rango": 1
+            }
+        ]
+    }
+}

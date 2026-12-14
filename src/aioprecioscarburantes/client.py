@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 from typing import TYPE_CHECKING, Any, Self
 
 from aiohttp import ClientError, ClientResponseError, ClientSession, ClientTimeout
@@ -13,7 +14,14 @@ from .exceptions import (
     PreciosCarburantesError,
     PreciosCarburantesNotFoundError,
 )
-from .models import GEOPORTAL_PRODUCT_IDS, FuelType, Municipality, Province, Station
+from .models import (
+    GEOPORTAL_PRODUCT_IDS,
+    FuelType,
+    Municipality,
+    NearbyPrice,
+    Province,
+    Station,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -47,6 +55,16 @@ _SEARCH_FILTER: dict[str, Any] = {
     "x1": "",
     "y1": "",
 }
+
+
+def _distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Return the great-circle distance between two points, in km."""
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    a = (
+        math.sin((phi2 - phi1) / 2) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    )
+    return 2 * 6371.0088 * math.asin(math.sqrt(a))
 
 
 def _parse[T](build: Callable[[], T]) -> T:
@@ -174,6 +192,49 @@ class PreciosCarburantes:
                 for item in data["estaciones"]
             ]
         )
+
+    async def get_prices_nearby(
+        self, latitude: float, longitude: float, radius: float, fuel: FuelType
+    ) -> list[NearbyPrice]:
+        """Return the price of a fuel at the stations within a radius, in km.
+
+        Only stations selling to the public; nearest first. Brands and addresses
+        are not included: use get_station_by_id for the ones you need.
+        """
+        lat_delta = radius / 111.32
+        lon_delta = radius / (111.32 * max(math.cos(math.radians(latitude)), 0.01))
+        body = {
+            **_SEARCH_FILTER,
+            "idProducto": GEOPORTAL_PRODUCT_IDS[fuel],
+            "tipoVenta": "P",
+            "x0": longitude - lon_delta,
+            "y0": latitude - lat_delta,
+            "x1": longitude + lon_delta,
+            "y1": latitude + lat_delta,
+        }
+        data = await self._request("busquedaEstacionesMapa", json_body=body)
+
+        def build() -> list[NearbyPrice]:
+            prices = []
+            for item in data["estaciones"]["listaEstaciones"]:
+                if item.get("precio") is None:
+                    continue
+                lat = float(item["coordenadaY_dec"])
+                lon = float(item["coordenadaX_dec"])
+                distance = _distance(latitude, longitude, lat, lon)
+                if distance <= radius:
+                    prices.append(
+                        NearbyPrice(
+                            station_id=str(item["id"]),
+                            price=float(item["precio"]),
+                            latitude=lat,
+                            longitude=lon,
+                            distance=round(distance, 2),
+                        )
+                    )
+            return sorted(prices, key=lambda price: price.distance)
+
+        return _parse(build)
 
     async def get_station_by_id(self, station_id: str) -> Station:
         """Return a station and all its prices, also one with restricted sales.

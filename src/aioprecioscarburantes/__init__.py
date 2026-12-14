@@ -6,12 +6,20 @@ from .exceptions import (
     PreciosCarburantesError,
     PreciosCarburantesNotFoundError,
 )
-from .models import FuelType, Municipality, Province, SaleType, Station
+from .models import (
+    FuelType,
+    Municipality,
+    NearbyPrice,
+    Province,
+    SaleType,
+    Station,
+)
 from .schedule import Schedule, next_change, parse_schedule
 
 __all__ = [
     "FuelType",
     "Municipality",
+    "NearbyPrice",
     "PreciosCarburantes",
     "PreciosCarburantesConnectionError",
     "PreciosCarburantesError",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 (2026-12-14)
+
+- New `get_prices_nearby(latitude, longitude, radius, fuel)`: the price of a
+  fuel at the stations selling to the public within a radius in km, nearest
+  first, as `NearbyPrice` (station id, price, position and distance).
+
 ## 0.8.0 (2026-12-14)
 
 Breaking: the library only uses the Geoportal Gasolineras website. The

@@ -219,3 +219,14 @@ class Station:
             ),
             prices={} if fuel is None or price is None else {fuel: price},
         )
+
+
+@dataclass(frozen=True, slots=True)
+class NearbyPrice:
+    """The price of a fuel at a station near a point."""
+
+    station_id: str
+    price: float
+    latitude: float
+    longitude: float
+    distance: float  # in kilometres

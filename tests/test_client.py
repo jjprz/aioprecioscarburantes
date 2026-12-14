@@ -135,6 +135,31 @@ async def test_stations_without_fuel(aiohttp_server: ServerFactory) -> None:
     assert all(station.municipality_id is None for station in stations)
 
 
+async def test_prices_nearby(aiohttp_server: ServerFactory) -> None:
+    """Prices near a point: public stations within the radius, nearest first."""
+    sent: dict[str, Any] = {}
+
+    @with_request
+    async def reply(request: web.Request) -> web.Response:
+        sent.update(await request.json())
+        return web.json_response(load("geoportal_mapa.json"))
+
+    client = await make_client(aiohttp_server, {"busquedaEstacionesMapa": reply})
+    async with client:
+        # Repsol of La Roda de Andalucía
+        prices = await client.get_prices_nearby(
+            37.214444, -4.777056, 5, FuelType.DIESEL_A
+        )
+    assert sent["idProducto"] == 4
+    assert sent["tipoVenta"] == "P"
+    assert sent["y0"] < 37.214444 < sent["y1"]
+    assert sent["x0"] < -4.777056 < sent["x1"]
+    assert [price.station_id for price in prices] == ["7370", "6440"]
+    assert prices[0].distance == 0
+    assert prices[0].price == pytest.approx(1.705)
+    assert prices[1].distance == pytest.approx(2.54, abs=0.01)
+
+
 async def test_station_by_id(aiohttp_server: ServerFactory) -> None:
     """A station page gives all its prices; an empty page is not found."""
     client = await make_client(
@@ -190,6 +215,7 @@ async def test_unreachable() -> None:
         ("getProvincias", [{"nombre": "X"}], "get_provinces"),
         ("getMunicipios", [{"id": 1}], "get_municipalities"),
         ("busquedaEstaciones", {"bbox": {}}, "get_stations"),
+        ("busquedaEstacionesMapa", {"estaciones": {}}, "get_prices_nearby"),
     ],
 )
 async def test_unexpected_format(
@@ -201,8 +227,12 @@ async def test_unexpected_format(
     )
     async with client:
         method = getattr(client, call)
+        args: tuple[Any, ...] = {
+            "get_provinces": (),
+            "get_prices_nearby": (37.2, -4.8, 5, FuelType.DIESEL_A),
+        }.get(call, ("41",))
         with pytest.raises(PreciosCarburantesError):
-            await (method() if call == "get_provinces" else method("41"))
+            await method(*args)
 
 
 async def test_retry_once(aiohttp_server: ServerFactory) -> None:

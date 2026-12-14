@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aioprecioscarburantes"
-version = "0.8.0"
+version = "0.9.0"
 description = "Async client for Spanish fuel prices from the Geoportal Gasolineras website"
 readme = "README.md"
 license = "MIT"

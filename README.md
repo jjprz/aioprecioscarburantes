@@ -28,6 +28,9 @@ Methods:
 - `get_stations(province_id, municipality_id=None, fuel=None)`: the stations of
   a province or municipality. With a fuel, only those selling it, each with its
   price; without one, the stations have no prices.
+- `get_prices_nearby(latitude, longitude, radius, fuel)`: the price of a fuel
+  at the stations selling to the public within `radius` km, nearest first.
+  Brands and addresses are not included.
 - `get_station_by_id(station_id)`: a station and all its prices. It has no
   municipality or province ids.
 
