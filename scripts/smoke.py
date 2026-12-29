@@ -11,7 +11,6 @@ from aioprecioscarburantes import FuelType, PreciosCarburantes
 
 PROVINCE_ID = "29"  # Málaga
 MUNICIPALITY_ID = "4469"  # Antequera, about 20 stations
-STATION_ID = "9683"  # A cooperative with restricted sales
 
 
 async def main() -> None:
@@ -27,11 +26,12 @@ async def main() -> None:
         )
         assert stations, "no stations selling diesel in the municipality"
         assert all(FuelType.DIESEL_A in s.prices for s in stations), "no prices"
-        station = await client.get_station_by_id(STATION_ID)
-        assert station.prices, "the station has no prices"
+        # One from the search: a fixed station may close or be withdrawn
+        station = await client.get_station_by_id(stations[0].id)
+        assert FuelType.DIESEL_A in station.prices, "the station has no diesel price"
     print(
         f"OK: {len(provinces)} provinces, {len(stations)} stations selling diesel, "
-        f"station {STATION_ID} with {len(station.prices)} prices"
+        f"station {station.id} with {len(station.prices)} prices"
     )
 
 
